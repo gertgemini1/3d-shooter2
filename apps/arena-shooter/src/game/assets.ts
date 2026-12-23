@@ -5,6 +5,11 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 /** A model flattened into parts with transforms baked in, so it can be instanced or cloned cheaply. */
 export interface ModelParts { parts: { geo: THREE.BufferGeometry; mat: THREE.Material }[]; box: THREE.Box3; size: THREE.Vector3 }
 
+const PH = 'https://dl.polyhaven.org/file/ph-assets';
+/** Texture sets streamed from Poly Haven's CDN rather than shipped with the app. */
+const REMOTE_TEX = new Set(['rusty_metal_02', 'red_brick_03', 'rough_block_wall', 'concrete_tile_facade', 'metal_grate_rusty', 'medieval_blocks_02', 'gravel_floor_02', 'brick_wall_006', 'rock_boulder_dry', 'patterned_cobblestone_02', 'rusty_metal_sheet', 'corrugated_iron_03']);
+const texUrl = (name: string) => { const m = name.match(/^(.*)_(diff|nor|rough)$/); if (m && REMOTE_TEX.has(m[1])) return `${PH}/Textures/jpg/1k/${m[1]}/${m[1]}_${m[2] === 'nor' ? 'nor_gl' : m[2]}_1k.jpg`; return `/assets/tex/${name}.jpg`; };
+
 export class Assets {
   mgr = new THREE.LoadingManager(); gltf = new GLTFLoader(this.mgr); tl = new THREE.TextureLoader(this.mgr);
   tex = new Map<string, Promise<THREE.Texture>>(); mats = new Map<string, Promise<THREE.MeshStandardMaterial>>();
@@ -14,7 +19,7 @@ export class Assets {
   texture(name: string, color = false) {
     const key = name + color; let p = this.tex.get(key);
     if (!p) {
-      p = this.tl.loadAsync(`/assets/tex/${name}.jpg`).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; });
+      p = this.tl.loadAsync(texUrl(name)).then(t => { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = this.aniso; if (color) t.colorSpace = THREE.SRGBColorSpace; return t; });
       this.tex.set(key, p);
     }
     return p;
@@ -32,7 +37,7 @@ export class Assets {
   model(id: string): Promise<ModelParts> {
     let p = this.models.get(id);
     if (!p) {
-      p = this.gltf.loadAsync(`/assets/models/${id}/${id}.gltf`).then(g => {
+      p = this.gltf.loadAsync(`${PH}/Models/gltf/1k/${id}/${id}_1k.gltf`).then(g => {
         g.scene.updateMatrixWorld(true); const parts = []; const box = new THREE.Box3();
         g.scene.traverse(o => {
           if (!o.isMesh) return;

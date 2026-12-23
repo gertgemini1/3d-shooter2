@@ -33,6 +33,9 @@ export function rayBox(ox: number, oy: number, oz: number, dx: number, dy: numbe
   return t0;
 }
 
+/** Newer Poly Haven props are modelled at real-world size: place them at a fixed scale. */
+const REAL_SCALE: Record<string, number> = Object.fromEntries(['Barrel_01', 'Barrel_02', 'barrel_stove', 'concrete_road_barrier_02', 'exterior_aircon_unit', 'fire_hydrant', 'industrial_storage_cart', 'metal_jerrycan_green', 'metal_tool_chest', 'old_military_compressor', 'portable_welding_cart', 'small_lpg_tank', 'stone_fire_pit', 'tree_stump_01', 'utility_box_01', 'wooden_barrels_01', 'wooden_crate_02', 'worn_metal_rack', 'cannon_01', 'cement_bag', 'tool_cart', 'steel_frame_shelves_02'].map(id => [id, 1.15]).concat([['namaqualand_boulder_03', 1.3]]));
+
 export class Level {
   boxes: Box[] = []; group = new THREE.Group(); H: number; N: number; blocked: Uint8Array; rng: () => number;
   spawns: THREE.Vector3[] = []; spots: { pos: THREE.Vector3; reach: boolean; special?: string }[] = [];
@@ -437,7 +440,7 @@ export class Level {
     }
     if (f.trees || this.map.id === 'quarry' || this.map.id === 'citadel') for (let k = 0; k < (f.trees ? 120 : 30); k++) { const s = this.findSpot(1.5, 1.5, 0.5, 10); if (s) this.shrubs.push({ x: s[0], y: 0, z: s[1], r: this.rng() * 6, s: this.r(0.5, 1.2) }); }
     // Barrels and fuel at the foot of each bastion, where the corner fights happen
-    const small = f.props.filter(p => !['covered_car', 'flood_lights', 'street_lamp_01', 'concrete_road_barrier', 'steel_frame_shelves_01'].includes(p));
+    const small = f.props.filter(p => !['covered_car', 'flood_lights', 'street_lamp_01', 'concrete_road_barrier', 'steel_frame_shelves_01', 'wooden_barrels_01', 'industrial_storage_cart', 'cannon_01', 'namaqualand_boulder_03', 'exterior_aircon_unit', 'worn_metal_rack', 'steel_frame_shelves_02'].includes(p));
     for (let k = 0; k < 4; k++) { const [x, z] = this.rot(k, -R + 8, -R + 3.2); if (small.length) this.prop(small[k % small.length], x, z, 1.5); }
     // Jump pads lift you onto bastions, rooftops and mesas
     for (let k = 0, made = 0; k < this.tall.length && made < f.jumpPads; k++) {
@@ -469,7 +472,7 @@ export class Level {
     }
     for (let k = 0; k < f.trees; k++) { const s = this.findSpot(2, 2, 1.5, 30); if (!s) continue; this.trees.push({ x: s[0], z: s[1], s: this.r(0.8, 1.5), r: this.rng() * 6 }); this.add(s[0], s[1], 0.7, 0.7, 7, 'invisible'); this.reserve(s[0], s[1], 1.5, 1.5); }
     if (f.trees || this.map.id === 'quarry' || this.map.id === 'citadel') for (let k = 0; k < (f.trees ? 120 : 30); k++) { const s = this.findSpot(1.5, 1.5, 0.5, 10); if (s) this.shrubs.push({ x: s[0], y: 0, z: s[1], r: this.rng() * 6, s: this.r(0.5, 1.2) }); }
-    for (let k = 0; k < 40; k++) { const s = this.findSpot(1.6, 1.6, 2, 20); if (!s) continue; const id = this.pick(this.map.f.props); this.prop(id, s[0], s[1], id === 'covered_car' ? 1 : id === 'flood_lights' || id === 'street_lamp_01' ? 1.2 : 1.6); if (id === 'street_lamp_01') this.lamp(s[0], 4.4, s[1], 0.9); if (id === 'flood_lights') this.lamp(s[0], 2.6, s[1], 1.1); this.reserve(s[0], s[1], 2, 2); }
+    for (let k = 0; k < 64; k++) { const s = this.findSpot(1.6, 1.6, 2, 20); if (!s) continue; const id = this.pick(this.map.f.props); this.prop(id, s[0], s[1], id === 'covered_car' ? 1 : id === 'flood_lights' || id === 'street_lamp_01' ? 1.2 : 1.6); if (id === 'street_lamp_01') this.lamp(s[0], 4.4, s[1], 0.9); if (id === 'flood_lights') this.lamp(s[0], 2.6, s[1], 1.1); this.reserve(s[0], s[1], 2, 2); }
     for (let k = 0; k < f.jumpPads; k++) {
       const t = this.tall[k % Math.max(1, this.tall.length)]; if (!t) break;
       const side = this.pick([[1, 0], [-1, 0], [0, 1], [0, -1]]); const off = (side[0] ? t.w : t.d) / 2 + 2.5;
@@ -540,7 +543,7 @@ export class Level {
       if (m.f.lava && this.rng() < 0.35 && w > 20 && d > 20) this.lavaPool(cx + w / 5, cz - d / 5, w / 4, d / 4);
       if (cavey) for (let k = 0; k < 6; k++) { const a = this.rng() * 6.28; this.add(cx + Math.cos(a) * w * 0.35, cz + Math.sin(a) * d * 0.35, this.r(1, 2.5), this.r(1, 2.5), this.r(1.2, 2.4), 'cliff'); }
       for (let k = 0; k < 3; k++) { const x = this.r(rm.x0 + 3, rm.x1 - 3), z = this.r(rm.z0 + 3, rm.z1 - 3); if (this.fits(x, z, 3, 3, 1)) { this.crateCluster(x, z, ['wooden_military_crate', 'old_military_crate', 'wooden_crate_01']); this.reserve(x, z, 3, 3); } }
-      for (let k = 0; k < 4; k++) { const x = this.r(rm.x0 + 2, rm.x1 - 2), z = this.r(rm.z0 + 2, rm.z1 - 2); if (this.fits(x, z, 2, 2, 1)) { const id = this.pick(m.f.props); this.prop(id, x, z, id === 'steel_frame_shelves_01' ? 0.17 : 1.5); this.reserve(x, z, 2, 2); } }
+      for (let k = 0; k < 7; k++) { const x = this.r(rm.x0 + 2, rm.x1 - 2), z = this.r(rm.z0 + 2, rm.z1 - 2); if (this.fits(x, z, 2, 2, 1)) { const id = this.pick(m.f.props); this.prop(id, x, z, id === 'steel_frame_shelves_01' ? 0.17 : 1.5); this.reserve(x, z, 2, 2); } }
       if (m.f.containers && this.rng() < 0.3) { const x = cx - w / 4, z = cz + d / 4; if (this.fits(x, z, 7, 3, 1)) { this.containerStack(x, z, false); this.reserve(x, z, 7, 3); } }
     }
     for (let k = 0; k < m.f.jumpPads; k++) { const rm = this.pick(this.rooms.filter(r => r !== center)); const cs = this.spots.filter(s => !s.reach && s.pos.y > 3); if (!cs.length) break; const t = this.pick(cs); const px = t.pos.x + 4, pz = t.pos.z; if (!this.fits(px, pz, 2, 2, 0.5)) continue; const vy = Math.sqrt(2 * 24 * (t.pos.y + 2)); this.pads.push({ pos: new THREE.Vector3(px, 0, pz), vel: new THREE.Vector3(-2.5, vy, 0) }); void rm; }
@@ -732,7 +735,7 @@ export class Level {
       // Normalise: crates & boxes to ~size given as s metres on the longest side
       const longest = Math.max(m.size.x, m.size.z, 0.01);
       const norm = id === 'rock_face_01' ? 1.6 : id === 'namaqualand_boulder_02' ? 1.4 : id === 'covered_car' ? 1 : id === 'steel_frame_shelves_01' ? 1 : id.includes('crate') ? 0.8 / longest : id === 'street_lamp_01' || id === 'flood_lights' ? 1 : 1;
-      const placed = list.map(l => ({ x: l.x, y: l.y, z: l.z, r: l.r, s: l.s * norm }));
+      const placed = list.map(l => ({ x: l.x, y: l.y, z: l.z, r: l.r, s: REAL_SCALE[id] ?? l.s * norm }));
       for (const p of instanceModel(m, placed, true)) this.group.add(p);
       list.forEach((l, i) => {
         const s = placed[i].s; const c = Math.abs(Math.cos(l.r)), sn = Math.abs(Math.sin(l.r));
