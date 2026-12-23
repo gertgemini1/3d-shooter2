@@ -46,9 +46,9 @@ export function MainMenu({ auth, profile, loading, onRename, go }: Props) {
 
 function MenuButton({ icon, label, hint, onClick, primary, disabled }: { icon: React.ReactNode; label: string; hint: string; onClick: () => void; primary?: boolean; disabled?: boolean }) {
   return (
-    <button disabled={disabled} onClick={onClick} className={`plate group flex items-center gap-4 px-7 py-3.5 text-left disabled:opacity-50 ${primary ? 'plate-hot' : ''}`}>
-      <span className={primary ? 'text-black/70' : 'text-white/70'}>{icon}</span>
-      <span className="min-w-0 flex-1"><span className="distress block font-display text-3xl leading-none tracking-wide">{label}</span><span className={`mt-1 block font-cond text-sm font-semibold ${primary ? 'text-black/65' : 'text-white/60'}`}>{hint}</span></span>
+    <button disabled={disabled} onClick={onClick} className={`plate group flex items-center gap-4 px-7 py-3.5 text-left disabled:opacity-50`} data-primary={primary || undefined}>
+      <span className="ico text-white/70">{icon}</span>
+      <span className="min-w-0 flex-1"><span className="distress block font-display text-3xl leading-none tracking-wide">{label}</span><span className="hint mt-1 block font-cond text-sm font-semibold text-white/60">{hint}</span></span>
       <span className="font-display text-2xl transition-transform group-hover:translate-x-1">→</span>
     </button>
   );

@@ -16,6 +16,7 @@ import { buildGun } from './gunModels';
 import { Effects } from './fx';
 import { audio } from './audio';
 import { Finisher, loadFinisherClips } from './finisher';
+import { loadMoves, playMove, stopMove } from './moves';
 
 export type Quality = 'ultra' | 'high' | 'medium' | 'low';
 export interface BotConfig { name: string; hero: number; skill: number }
@@ -118,7 +119,7 @@ export class Arena {
     }
     if (this.map.indoor) this.scene.background = new THREE.Color(this.map.light.fog);
     try {
-      const me = await makeCharacter(this.assets, HEROES[this.cfg.hero % HEROES.length]); me.mixer.update(0); this.meChar = me; loadFinisherClips().then(c => { this.finClips = c; }).catch(e => console.warn('finisher clips failed', e));
+      const me = await makeCharacter(this.assets, HEROES[this.cfg.hero % HEROES.length]); me.mixer.update(0); this.meChar = me; loadMoves(); loadFinisherClips().then(c => { this.finClips = c; }).catch(e => console.warn('finisher clips failed', e));
       this.faceUrl = (this.thumbs ??= new Thumbs()).face(me.root, me.root.getObjectByName('mixamorigHead') ?? me.root.getObjectByName('mixamorig:Head'));
       // The portrait borrows the model, so place it in the world only afterwards.
       me.root.visible = false; this.scene.add(me.root);
@@ -223,6 +224,7 @@ export class Arena {
       if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) this.jump(this.player); }
       if (e.code === 'KeyQ' && !e.repeat) this.dash(this.player);
       if (e.code === 'KeyE' && !e.repeat) this.tryFinisher();
+      if (e.code === 'KeyF' && !e.repeat) this.kick(this.player);
       if (e.code === 'KeyR') this.reload(this.player);
       if (e.code.startsWith('Digit')) { const n = Number(e.code.slice(5)) - 1; if (n >= 0 && n < this.player.inv.length) this.select(this.player, n); }
       this.keys[e.code] = true;
@@ -300,7 +302,7 @@ export class Arena {
   jump(b: any) {
     if (b.dead || (b === this.player && (!this.active || this.countdown > 0))) return;
     if (b.moon && !b.ground) { b.vel.y = Math.max(b.vel.y, 0) + JUMP; b.jumps = 2; this.fx.puff(_a.copy(b.pos), 0xcfd8e0, 0.8, 0.35, { smoke: true, additive: false, grow: 2, alpha: 0.5 }); return; }
-    if (b.ground) { b.vel.y = JUMP; b.ground = false; b.jumps = 1; }
+    if (b.ground) { b.vel.y = JUMP; b.ground = false; b.jumps = 1; if (b.char && !b.char.move) playMove(b.char, 'jump', { speed: 1.4 }); }
     else if (b.jumps < 2) { b.vel.y = JUMP2; b.jumps = 2; const w = this.wishDir(b); if (b === this.player && w.lengthSq() > 0) { b.vel.x += w.x * 2; b.vel.z += w.z * 2; } this.fx.puff(_a.copy(b.pos), 0xcfd8e0, 0.8, 0.35, { smoke: true, additive: false, grow: 2, alpha: 0.5 }); if (b === this.player) audio.play('sword', { volume: 0.3, rate: 1.6 }); }
   }
   dash(b: any, dir?: THREE.Vector3) {
@@ -470,11 +472,11 @@ export class Arena {
   }
   kill(b: any, by: any, wid: number, head: boolean) {
     if (this.cfg.net && b === this.player) this.cfg.net.link.send({ t: 'died', by: by?.nid, wid, head });
-    if (this.cfg.net?.link.role === 'guest') { b.dead = RESPAWN; b.hp = 0; b.killer = by === b ? 'yourself' : by.name; b.burn = 0; this.fx.blood(this.chest(b), 4); if (b.char) b.char.root.visible = false; if (b === this.player) audio.play('playerDeath', { volume: 0.7 }); return; }
+    if (this.cfg.net?.link.role === 'guest') { b.dead = RESPAWN; b.hp = 0; b.killer = by === b ? 'yourself' : by.name; b.burn = 0; this.fx.blood(this.chest(b), 4); this.dieAnim(b, wid); if (b === this.player) audio.play('playerDeath', { volume: 0.7 }); return; }
     b.dead = RESPAWN; b.hp = 0; b.deaths++; b.streak = 0; b.killer = by === b ? 'yourself' : by.name; b.burn = 0;
     if (by === b) b.frags -= 1; else { by.frags += 1; by.streak++; by.bestStreak = Math.max(by.bestStreak, by.streak); }
     this.fx.blood(this.chest(b), 4); this.fx.puff(this.chest(b), 0x5a0808, 1.6, 0.8, { additive: false, grow: 1.5, alpha: 0.8 });
-    if (b.char) b.char.root.visible = false;
+    this.dieAnim(b, wid);
     audio.play(b === this.player ? 'playerDeath' : 'death', { volume: 0.7 * this.vol(b) });
     const you = by === this.player && b !== this.player ? 'killer' : b === this.player ? 'victim' : null;
     const item = { id: ++this.feedId, killer: by === b ? '' : by.name, victim: b.name, weapon: wid >= 0 ? WEAPONS[wid].name : wid === -2 ? 'Execution' : 'Lava', you, head };
@@ -482,10 +484,43 @@ export class Arena {
     if (by === this.player && b !== this.player) { this.killAt = performance.now(); const st = by.streak; if (st >= 3) this.emit({ type: 'toast', text: ['', '', '', 'KILLING SPREE', 'RAMPAGE', 'DOMINATING', 'UNSTOPPABLE', 'GODLIKE'][Math.min(7, st)] || 'GODLIKE', tone: 'good' }); }
     if (by.frags >= this.cfg.fragLimit) this.finish();
   }
+  /** A random death animation; executions and missing clips just remove the body. */
+  dieAnim(b: any, wid: number) {
+    b.stun = 0; if (!b.char) return;
+    if (wid === -2 || !playMove(b.char, 'death')) b.char.root.visible = false;
+  }
+  /** F: a close-range kick that leaves the target dizzy for 2 seconds. */
+  kick(b: any) {
+    if (b.dead || b.stun > 0 || (b.kickCd ?? 0) > 0 || this.fin || this.ended || this.countdown > 0) return;
+    if (b === this.player && !this.active) return;
+    b.kickCd = 0.9; if (b.char) playMove(b.char, 'kick', { speed: 1.3 });
+    audio.play('sword', { volume: 0.35 * this.vol(b), rate: 1.3 });
+    if (b === this.player) { this.shake = Math.max(this.shake, 0.12); this.kickT = 0.35; }
+    const fwd = this.aimDir(b, new THREE.Vector3()).setY(0).normalize();
+    const hit = () => {
+      if (b.dead) return; let best = null, bd = 2.6;
+      for (const o of this.bodies) {
+        if (o === b || o.dead || o.netGhost || o.remote || o.finVictim) continue; const d = o.pos.distanceTo(b.pos); const to = _a.copy(o.pos).sub(b.pos).setY(0).normalize();
+        if (d < bd && to.dot(fwd) > 0.35 && Math.abs(o.pos.y - b.pos.y) < 1.4) { bd = d; best = o; }
+      }
+      if (!best) return;
+      best.vel.addScaledVector(fwd, 9).setY(Math.max(best.vel.y, 3.5)); best.ground = false; best.stun = 2;
+      this.fx.puff(this.chest(best, new THREE.Vector3()), 0xfff2a8, 0.7, 0.3, { grow: 1.6 }); audio.play('hit', { volume: 0.8 * this.vol(best), rate: 0.7 }); audio.thump?.(0.5);
+      if (best === this.player) { this.shake = Math.max(this.shake, 0.4); this.emit({ type: 'toast', text: `${b.name} kicked you, you're dazed!`, tone: 'bad' }); }
+      else if (b === this.player) this.emit({ type: 'toast', text: `${best.name} is dazed`, tone: 'good' });
+      this.damage(best, 12, b, -1, best.pos, false);
+    };
+    setTimeout(hit, b === this.player ? 120 : 320);
+  }
+  /** Stars over a dazed head. */
+  dizzyFx(b: any, dt: number) { if (Math.random() < dt * 10) { const a = this.time * 7 + Math.random(); this.fx.puff(_a.set(b.pos.x + Math.sin(a) * 0.35, b.pos.y + 2.05, b.pos.z + Math.cos(a) * 0.35), 0xffe066, 0.18, 0.35, { vy: 0.2 }); } }
+  /** Ends a finished jump or kick so walking takes over again. */
+  tickMove(c: any) { if (c?.move && c.moveKind !== 'death' && !c.move.isRunning()) { c.move.fadeOut(0.2); c.move = null; c.moveKind = null; } return c?.move ? 0.1 : 1; }
   respawn(b: any, first = false) {
     const others = this.bodies.filter(o => o !== b && !o.dead); let best = this.level.spawns[0], bd = -1;
     for (const s of this.level.spawns) { const d = others.length ? Math.min(...others.map(o => o.pos.distanceTo(s))) : 999; const sc = d + Math.random() * 12; if (sc > bd) { bd = sc; best = s; } }
-    b.pos.copy(best ?? new THREE.Vector3()); b.vel.set(0, 0, 0); b.hp = 100; b.armor = 0; b.quad = 0; b.haste = 0; b.dead = 0; b.dashT = 0; b.cool = 0.4; b.burn = 0; b.slow = 0; b.reloadT = 0; b.burst = 0;
+    b.pos.copy(best ?? new THREE.Vector3()); b.vel.set(0, 0, 0); b.hp = 100; b.armor = 0; b.quad = 0; b.haste = 0; b.dead = 0; b.dashT = 0; b.cool = 0.4; b.burn = 0; b.slow = 0; b.reloadT = 0; b.burst = 0; b.stun = 0;
+    if (b.char) stopMove(b.char);
     if (!first) this.loadout(b);
     b.yaw = Math.atan2(best.x, best.z); b.pitch = 0;
     if (b === this.player) { this.zoom = false; this.setViewWeapon(); }
@@ -528,13 +563,16 @@ export class Arena {
     const k = this.keys; const sprint = !!(k.ShiftLeft || k.ShiftRight) && (k.KeyW || k.ArrowUp) && !this.zoom && !this.firing;
     this.sprinting = !!sprint;
     const w = this.cw(p);
-    const speed = 7.2 * w.move * (sprint ? 1.5 : 1) * (p.haste > 0 ? 1.35 : 1) * (p.speedMul || 1) * (p.slow > 0 ? 0.55 : 1) * (this.zoom ? 0.7 : 1);
+    p.kickCd = Math.max(0, (p.kickCd ?? 0) - dt); this.kickT = Math.max(0, (this.kickT ?? 0) - dt);
+    const dazed = p.stun > 0; if (dazed) { p.stun -= dt; p.yaw += Math.sin(this.time * 2.3) * dt * 0.9; p.pitch += Math.cos(this.time * 1.7) * dt * 0.4; }
+    const speed = (dazed ? 0.35 : 1) * 7.2 * w.move * (sprint ? 1.5 : 1) * (p.haste > 0 ? 1.35 : 1) * (p.speedMul || 1) * (p.slow > 0 ? 0.55 : 1) * (this.zoom ? 0.7 : 1);
     this.steer(p, this.wishDir(p), dt, speed);
     p.quad = Math.max(0, p.quad - dt); p.haste = Math.max(0, p.haste - dt); p.slow = Math.max(0, p.slow - dt); p.invis = Math.max(0, (p.invis || 0) - dt); p.dbl = Math.max(0, (p.dbl || 0) - dt);
     if (p.noReload) { const wi = this.cw(p), a = p.ammo[wi.id]; if (a && a.mag < wi.mag && a.reserve > 0) { const take = Math.min(wi.mag - a.mag, a.reserve); a.mag += take; a.reserve -= take; p.reloadT = 0; } }
     if (p.infAmmo) for (const id of p.inv) { const wi = WEAPONS[id], a = p.ammo[id]; a.reserve = wi.reserve * 2; if (p.reloadT <= 0) a.mag = wi.mag; }
     this.burnTick(p, dt);
     if (this.switchT > 0) { this.switchT = Math.max(0, this.switchT - dt * 3); this.fireEdge = false; return; }
+    if (dazed) { this.fireEdge = false; return; }
     this.tryFire(p, dt, this.firing, this.fireEdge); this.fireEdge = false;
     if (this.zoom && p.reloadT > 0) this.zoom = false;
   }
@@ -565,7 +603,9 @@ export class Arena {
   }
   updateBot(b: any, dt: number) {
     const ai = b.ai, S = b.skill, lv = this.level;
-    if (b.dead) { if ((b.dead -= dt) <= 0) this.respawn(b); return; }
+    if (b.dead) { b.char?.mixer.update(dt); if ((b.dead -= dt) <= 0) this.respawn(b); return; }
+    b.kickCd = Math.max(0, (b.kickCd ?? 0) - dt);
+    if (b.stun > 0) { b.stun -= dt; this.dizzyFx(b, dt); this.steer(b, _a.set(0, 0, 0), dt, 0); b.yaw += Math.sin(this.time * 5) * dt * 2.5; const c = b.char; c.root.position.copy(b.pos); c.root.rotation.set(Math.sin(this.time * 6) * 0.12, b.yaw + Math.PI, Math.cos(this.time * 4.5) * 0.12); const m = this.tickMove(c); c.run?.setEffectiveWeight(0); c.walk?.setEffectiveWeight(0); c.idle?.setEffectiveWeight(m); c.mixer.update(dt * 0.6); if (b.stun <= 0) c.root.rotation.set(0, b.yaw + Math.PI, 0); return; }
     if (b.finVictim) { b.vel.set(0, 0, 0); b.char.root.position.copy(b.pos); b.char.root.rotation.y = b.yaw + Math.PI; b.char.mixer.update(dt); return; }
     b.quad = Math.max(0, b.quad - dt); b.haste = Math.max(0, b.haste - dt); b.slow = Math.max(0, b.slow - dt); this.burnTick(b, dt);
     if ((ai.think -= dt) <= 0) {
@@ -595,6 +635,7 @@ export class Arena {
       if (!ai.goal || goal.distanceTo(ai.goal) > 3 || !ai.path.length) { ai.path = lv.path(b.pos, goal); ai.goal = goal.clone(); }
       if (b.pos.distanceTo(ai.lastPos) < 0.5 && ai.mode !== 'fight') { ai.stuck += 0.3; if (ai.stuck > 0.9) { this.jump(b); ai.strafe *= -1; ai.path = lv.path(b.pos, lv.randomFree()); ai.stuck = 0; } } else ai.stuck = 0;
       ai.lastPos.copy(b.pos);
+      if (ai.visible && ai.target && !ai.target.netGhost && !ai.target.remote && ai.target.pos.distanceTo(b.pos) < 2.2 && Math.random() < 0.35 + S * 0.1) this.kick(b);
       if (ai.visible && b.ground && Math.random() < SKILL.jump[S]) { this.jump(b); if (S >= 3 && Math.random() < 0.5) setTimeout(() => this.jump(b), 250); }
     }
     while (ai.path.length && Math.hypot(ai.path[0].x - b.pos.x, ai.path[0].z - b.pos.z) < 1) ai.path.shift();
@@ -622,8 +663,9 @@ export class Arena {
     // Model
     const c = b.char; c.root.position.copy(b.pos); c.root.rotation.y = b.yaw + Math.PI;
     const sp = Math.min(1, Math.hypot(b.vel.x, b.vel.z) / 7);
-    c.run?.setEffectiveWeight(sp > 0.5 ? sp : 0); c.walk?.setEffectiveWeight(sp <= 0.5 ? sp * 2 : 0); c.idle?.setEffectiveWeight(1 - sp);
-    c.mixer.update(dt * (0.7 + sp * 0.6));
+    const m = this.tickMove(c);
+    c.run?.setEffectiveWeight((sp > 0.5 ? sp : 0) * m); c.walk?.setEffectiveWeight((sp <= 0.5 ? sp * 2 : 0) * m); c.idle?.setEffectiveWeight((1 - sp) * m);
+    c.mixer.update(c.move ? dt : dt * (0.7 + sp * 0.6));
     if (b.gunObj) { b.gunObj.obj.rotation.set(-b.pitch, Math.PI, 0); b.gunObj.flashV *= Math.pow(0.00001, dt); b.gunObj.spr.material.opacity = b.gunObj.flashV; }
   }
 
@@ -663,7 +705,9 @@ export class Arena {
     if (moving && this.active) this.bob += dt * spd * 1.25;
     cam.position.y += moving ? Math.sin(this.bob) * 0.03 * Math.min(1.5, spd / 7) : 0;
     if (p.dead) cam.position.y = p.pos.y + 0.4;
-    cam.rotation.set(p.pitch, p.yaw, p.dead ? 0.6 : -this.sway.x * 1.5);
+    const daze = !p.dead && p.stun > 0 ? Math.min(1, p.stun) : 0;
+    cam.rotation.set(p.pitch - (this.kickT > 0 ? Math.sin(this.kickT / 0.35 * Math.PI) * 0.08 : 0), p.yaw, p.dead ? 0.6 : -this.sway.x * 1.5 + Math.sin(this.time * 3.1) * 0.18 * daze);
+    if (daze) cam.position.y += Math.sin(this.time * 4.3) * 0.06 * daze;
     if (this.shake > 0) { cam.position.x += (Math.random() - 0.5) * this.shake * 0.25; cam.position.y += (Math.random() - 0.5) * this.shake * 0.25; this.shake = Math.max(0, this.shake - dt * 2); }
     const scoped = this.zoom && w.scope; const targetFov = this.zoom ? this.cfg.fov * w.zoom : this.cfg.fov * (this.keys.ShiftLeft && spd > 9 ? 1.06 : 1);
     cam.fov += (targetFov - cam.fov) * Math.min(1, dt * 14); cam.updateProjectionMatrix();
@@ -705,12 +749,13 @@ export class Arena {
   stateOf(b: any) { return { id: b.nid, x: +b.pos.x.toFixed(2), y: +b.pos.y.toFixed(2), z: +b.pos.z.toFixed(2), yw: +b.yaw.toFixed(3), pt: +b.pitch.toFixed(3), w: b.inv[b.cur] ?? 0, hp: Math.ceil(b.hp), d: b.dead > 0 ? 1 : 0, iv: b.invis > 0 ? 1 : 0 }; }
   applyState(b: any, st: any) {
     b.netPos ??= new THREE.Vector3(); b.netPos.set(st.x, st.y, st.z); b.netYaw = st.yw; b.pitch = st.pt; b.hp = st.hp; b.invis = st.iv ? 1 : 0;
-    if (st.d && !b.dead) { b.dead = 1; if (b.char) b.char.root.visible = false; }
-    else if (!st.d && b.dead) { b.dead = 0; b.pos.copy(b.netPos); if (b.char) b.char.root.visible = true; }
+    if (st.d && !b.dead) { b.dead = 1; this.dieAnim(b, -1); }
+    else if (!st.d && b.dead) { b.dead = 0; b.pos.copy(b.netPos); if (b.char) { stopMove(b.char); b.char.root.visible = true; } }
     if (b.inv[b.cur] !== st.w) { b.inv = [st.w]; b.cur = 0; b.ammo[st.w] = { mag: 1, reserve: 0 }; this.botGun(b); }
   }
   updateGhost(b: any, dt: number) {
-    if (b.dead || !b.char) return;
+    if (b.dead) { b.char?.mixer.update(dt); return; }
+    if (!b.char) return;
     const prev = _d.copy(b.pos); if (b.netPos) b.pos.lerp(b.netPos, Math.min(1, dt * 14));
     if (b.netYaw !== undefined) b.yaw += wrap(b.netYaw - b.yaw) * Math.min(1, dt * 14);
     b.vel.set((b.pos.x - prev.x) / Math.max(dt, 1e-3), 0, (b.pos.z - prev.z) / Math.max(dt, 1e-3));
