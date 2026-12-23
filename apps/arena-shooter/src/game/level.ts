@@ -40,7 +40,7 @@ export class Level {
   hazards: { minX: number; maxX: number; minZ: number; maxZ: number }[] = []; lamps: { pos: THREE.Vector3; color: number; i: number; model?: string }[] = [];
   props = new Map<string, any[]>(); trees: { x: number; z: number; s: number; r: number }[] = []; shrubs: any[] = []; reserved: number[][] = [];
   tall: { x: number; z: number; top: number; w: number; d: number }[] = []; rooms: { x0: number; z0: number; x1: number; z1: number }[] = [];
-  lavaMats: THREE.Material[] = []; animated: { obj: THREE.Object3D; spin: number }[] = []; ceil = 0;
+  deco: Box[] = []; lavaMats: THREE.Material[] = []; animated: { obj: THREE.Object3D; spin: number }[] = []; ceil = 0;
   private hashMap = new Map<number, number[]>(); private stamp = 1; private marks: Uint32Array;
   private g: Float32Array; private from: Int32Array; private seen: Uint32Array; private closed: Uint32Array; private pstamp = 0;
 
@@ -59,6 +59,20 @@ export class Level {
   box(minX: number, minZ: number, maxX: number, maxZ: number, minY: number, maxY: number, mat: string) {
     if (maxX - minX < 0.01 || maxZ - minZ < 0.01 || maxY - minY < 0.01) return null;
     const b = { minX, minY, minZ, maxX, maxY, maxZ, mat }; this.boxes.push(b); return b;
+  }
+  /** Visual-only trim: drawn with the level but never collides or blocks navigation. */
+  trim(minX: number, minZ: number, maxX: number, maxZ: number, minY: number, maxY: number, mat = 'trim') {
+    if (maxX - minX < 0.01 || maxZ - minZ < 0.01 || maxY - minY < 0.01) return; this.deco.push({ minX, minY, minZ, maxX, maxY, maxZ, mat });
+  }
+  /** Quarter-turn rotation about the map centre, for four-way symmetric layouts. */
+  rot(k: number, u: number, v: number): [number, number] { return k === 0 ? [u, v] : k === 1 ? [-v, u] : k === 2 ? [-u, -v] : [v, -u]; }
+  rbox(k: number, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, mat: string) {
+    const [ax, az] = this.rot(k, u0, v0), [bx, bz] = this.rot(k, u1, v1);
+    return this.box(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y0, y1, mat);
+  }
+  rtrim(k: number, u0: number, v0: number, u1: number, v1: number, y0: number, y1: number, mat = 'trim') {
+    const [ax, az] = this.rot(k, u0, v0), [bx, bz] = this.rot(k, u1, v1);
+    this.trim(Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz), y0, y1, mat);
   }
   add(x: number, z: number, w: number, d: number, h: number, mat: string, y = 0) { return this.box(x - w / 2, z - d / 2, x + w / 2, z + d / 2, y, y + h, mat); }
   fits(x: number, z: number, w: number, d: number, m = 3) {
@@ -88,11 +102,23 @@ export class Level {
     return n * run;
   }
   /** A wall along x (axis 0) or z (axis 1) from a to b, with openings {c, w, lo, hi} in local height. */
-  wall(axis: 0 | 1, fixed: number, a: number, b: number, y0: number, h: number, t: number, ops: { c: number; w: number; lo: number; hi: number }[], mat = 'wall') {
+  wall(axis: 0 | 1, fixed: number, a: number, b: number, y0: number, h: number, t: number, ops: { c: number; w: number; lo: number; hi: number }[], mat = 'wall', frame = false) {
+    const P = 0.13; // how far mouldings stand proud of the wall face
+    const tr = (s: number, e: number, lo: number, hi: number, p = P) => { if (axis === 0) this.trim(s, fixed - t / 2 - p, e, fixed + t / 2 + p, y0 + lo, y0 + hi); else this.trim(fixed - t / 2 - p, s, fixed + t / 2 + p, e, y0 + lo, y0 + hi); };
     const seg = (s: number, e: number, lo: number, hi: number) => {
       if (e - s < 0.05 || hi - lo < 0.05) return;
       if (axis === 0) this.box(s, fixed - t / 2, e, fixed + t / 2, y0 + lo, y0 + hi, mat); else this.box(fixed - t / 2, s, fixed + t / 2, e, y0 + lo, y0 + hi, mat);
+      if (frame && lo === 0 && y0 < 0.01) tr(s, e, 0, Math.min(0.55, hi), 0.1); // base course
     };
+    if (frame) {
+      tr(a, b, h - 0.28, h, 0.18); // cornice
+      for (const o of ops) {
+        const s0 = o.c - o.w / 2, e0 = o.c + o.w / 2; if (s0 < a + 0.3 || e0 > b - 0.3) continue;
+        if (o.hi < h - 0.35) tr(s0 - 0.25, e0 + 0.25, o.hi, o.hi + 0.3); // lintel
+        if (o.lo > 0) tr(s0 - 0.15, e0 + 0.15, o.lo - 0.12, o.lo, 0.2); // sill
+        tr(s0 - 0.22, s0, o.lo, o.hi, 0.08); tr(e0, e0 + 0.22, o.lo, o.hi, 0.08); // jambs
+      }
+    }
     const sorted = ops.filter(o => o.c - o.w / 2 > a + 0.3 && o.c + o.w / 2 < b - 0.3).sort((p, q) => p.c - q.c);
     let cur = a;
     for (const o of sorted) { const s = o.c - o.w / 2, e = o.c + o.w / 2; if (s < cur) continue; seg(cur, s, 0, h); seg(s, e, 0, o.lo); seg(s, e, o.hi, h); cur = e; }
@@ -114,10 +140,11 @@ export class Level {
       const sideOps = (len: number, start: number, door: boolean) => { const o = winOps(len, start); if (door) { const dd = doorAt(len, start); return [...o.filter(q => Math.abs(q.c - dd.c) > 2.4), dd]; } return o; };
       const ground = f === 0;
       const skip = () => ruined && f > 0 && this.rng() < 0.3;
-      if (!skip()) this.wall(0, z0 + t / 2, x0, x1, y0, FLOOR, t, sideOps(w, x0, ground));
-      if (!skip()) this.wall(0, z1 - t / 2, x0, x1, y0, FLOOR, t, sideOps(w, x0, ground));
-      if (!skip()) this.wall(1, x0 + t / 2, z0 + t, z1 - t, y0, FLOOR, t, sideOps(d - 2 * t, z0 + t, ground && this.rng() < 0.6));
-      if (!skip()) this.wall(1, x1 - t / 2, z0 + t, z1 - t, y0, FLOOR, t, sideOps(d - 2 * t, z0 + t, ground));
+      void skip;
+      this.wall(0, z0 + t / 2, x0, x1, y0, FLOOR, t, sideOps(w, x0, ground), 'wall', true);
+      this.wall(0, z1 - t / 2, x0, x1, y0, FLOOR, t, sideOps(w, x0, ground), 'wall', true);
+      this.wall(1, x0 + t / 2, z0 + t, z1 - t, y0, FLOOR, t, sideOps(d - 2 * t, z0 + t, ground && this.rng() < 0.6), 'wall', true);
+      this.wall(1, x1 - t / 2, z0 + t, z1 - t, y0, FLOOR, t, sideOps(d - 2 * t, z0 + t, ground), 'wall', true);
       // Interior partition with a doorway
       if (w > 14) { const px = cx + this.r(-1, 3); this.wall(1, px, z0 + t + 2.6, z1 - t, y0, FLOOR - 0.3, 0.3, [{ c: this.r(z0 + 5, z1 - 3), w: 1.6, lo: 0, hi: 2.6 }]); }
       // Stairs up to the next floor (or the roof)
@@ -125,7 +152,7 @@ export class Level {
       // Slab above this floor, with the stairwell hole
       const yT = y0 + FLOOR; const hx0 = sx - 0.2, hx1 = sx + slen + 0.4, hz0 = z0, hz1 = sz + sw + 0.2;
       const mat = f === floors - 1 ? 'roof' : 'floor';
-      if (!(ruined && f === floors - 1 && this.rng() < 0.5)) {
+      {
         this.box(x0, hz1, x1, z1, yT - 0.3, yT, mat); this.box(x0, z0, hx0, hz1, yT - 0.3, yT, mat); this.box(hx1, z0, x1, hz1, yT - 0.3, yT, mat);
       }
       this.lamp(cx + w * 0.15, y0 + 3.3, cz + d * 0.15, 0.8);
@@ -135,8 +162,16 @@ export class Level {
     }
     // Rooftop parapet with the stair opening
     const top = floors * FLOOR;
+    // Corner piers lock the wall junctions together and read as structure from afar
+    for (const [px, pz] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { const ix = px === x0 ? 1 : -1, iz = pz === z0 ? 1 : -1; this.box(Math.min(px - ix * 0.3, px + ix * 0.7), Math.min(pz - iz * 0.3, pz + iz * 0.7), Math.max(px - ix * 0.3, px + ix * 0.7), Math.max(pz - iz * 0.3, pz + iz * 0.7), 0, top + 1.3, 'wall'); }
+    // Mid-span pilasters on long façades
+    for (let u = x0 + 6; u < x1 - 4; u += 6) for (const zz of [z0, z1]) this.trim(u - 0.3, zz - 0.22, u + 0.3, zz + 0.22, 0, top, 'wall');
+    this.trim(x0 - 0.45, z0 - 0.45, x1 + 0.45, z1 + 0.45, top - 0.32, top - 0.12); // roof overhang
     this.wall(0, z1 - 0.2, x0, x1, top, 1.0, 0.4, []); this.wall(1, x1 - 0.2, z0, z1, top, 1.0, 0.4, []); this.wall(1, x0 + 0.2, sz + sw + 0.4, z1, top, 1.0, 0.4, []);
     this.wall(0, z0 + 0.2, sx + slen + 0.6, x1, top, 1.0, 0.4, []);
+    // Battlements on the parapet
+    for (let u = x0 + 1.2; u < x1 - 1; u += 1.8) { this.box(u - 0.35, z1 - 0.4, u + 0.35, z1, top + 1, top + 1.6, 'wall'); if (u > sx + slen + 1) this.box(u - 0.35, z0, u + 0.35, z0 + 0.4, top + 1, top + 1.6, 'wall'); }
+    for (let u = z0 + 1.2; u < z1 - 1; u += 1.8) { this.box(x1 - 0.4, u - 0.35, x1, u + 0.35, top + 1, top + 1.6, 'wall'); if (u > sz + sw + 0.8) this.box(x0, u - 0.35, x0 + 0.4, u + 0.35, top + 1, top + 1.6, 'wall'); }
     this.spots.push({ pos: new THREE.Vector3(cx + w / 4, top, cz + d / 4), reach: false, special: 'roof' });
     this.tall.push({ x: cx, z: cz, top, w, d });
     // Doorstep entry lamp
@@ -263,6 +298,14 @@ export class Level {
   }
 
   // ------------------------------------------------------------ outdoor maps
+  /**
+   * A designed arena in the Quake / Doom tradition rather than a random scatter:
+   *  - four-way rotational symmetry, so every approach is fair and learnable
+   *  - a central plaza (the map's landmark and power-up) ringed by a colonnade
+   *  - a fortified curtain wall with a gate on each axis, corner bastions and walkable ramparts
+   *  - a compound in each quarter, a themed feature on each approach, and loops everywhere
+   *  - height reached by stairs, jump pads onto the high ground, and teleporters linking far corners
+   */
   genOutdoor() {
     const m = this.map, f = m.f, H = this.H;
     // Cliffs ring the map
@@ -270,33 +313,145 @@ export class Level {
       let a = -H - 12;
       while (a < H + 12) {
         const len = this.r(18, 34), h = this.r(14, 26), th = this.r(8, 14), inset = this.r(-1, 2);
-        const c = a + len / 2;
         if (side === 0) this.box(a, -H - th + inset, a + len, -H + inset, 0, h, 'cliff');
         if (side === 1) this.box(a, H - inset, a + len, H + th - inset, 0, h, 'cliff');
         if (side === 2) this.box(-H - th + inset, a, -H + inset, a + len, 0, h, 'cliff');
         if (side === 3) this.box(H - inset, a, H + th - inset, a + len, 0, h, 'cliff');
-        a += len - 2; void c;
+        a += len - 2;
       }
     }
+    const S = H / 150; // scale the plan to the map size
+    const R = Math.round(46 * S), D = Math.round(84 * S), A = Math.round(108 * S);
     this.centerpiece(f.center);
-    for (let k = 0; k < f.caves; k++) { const gw = 7 + 2 * Math.floor(this.rng() * 3), gd = 7 + 2 * Math.floor(this.rng() * 2); const s = this.findSpot(gw * 4.6, gd * 4.6, 8); if (s) this.mesa(s[0], s[1], gw, gd); }
-    for (let k = 0; k < f.buildings; k++) {
-      const w = this.r(13, 22), d = this.r(11, 17); const s = this.findSpot(w + 8, d + 4, 6); if (!s) continue;
-      this.building(s[0], s[1], w, d, 1 + Math.floor(this.rng() * f.floors), m.id === 'dusk' || m.id === 'ember'); this.reserve(s[0], s[1], w + 8, d + 4);
-    }
-    for (let k = 0; k < f.towers; k++) { const s = this.findSpot(18, 8, 4); if (s) this.tower(s[0], s[1]); }
-    for (let k = 0; k < f.catwalks; k++) { const len = this.r(24, 40), ax = this.rng() < 0.5; const run = 8; const s = this.findSpot(ax ? len + run * 2 + 4 : 5, ax ? 5 : len + run * 2 + 4, 3); if (!s) continue; this.catwalk(s[0], s[1], len, ax); this.reserve(s[0], s[1], ax ? len + 20 : 5, ax ? 5 : len + 20); }
-    for (let k = 0, placed = 0; k < 200 && placed < f.containers; k++) {
-      const rot = this.rng() < 0.5; const rows = 1 + Math.floor(this.rng() * 3), cols = 2 + Math.floor(this.rng() * 4);
-      const w = rot ? cols * 3.4 : 6.6 * rows, d = rot ? rows * 6.6 : cols * 3.4; const s = this.findSpot(w, d, 4, 30); if (!s) continue;
-      for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) if (this.rng() < 0.85) {
-        const x = rot ? s[0] - w / 2 + 1.7 + i * 3.4 : s[0] - w / 2 + 3.3 + j * 6.6, z = rot ? s[1] - d / 2 + 3.3 + j * 6.6 : s[1] - d / 2 + 1.7 + i * 3.4;
-        this.containerStack(x, z, rot); placed++;
+    this.plaza();
+    this.curtainWall(R);
+    for (let k = 0; k < 4; k++) this.quarter(k, R, D);
+    for (let k = 0; k < 4; k++) this.approach(k, R, A);
+    this.reserve(0, 0, R * 2 + 6, R * 2 + 6);
+    this.dress(R);
+  }
+  /** Paved plaza with a colonnade framing the centrepiece; open on the four axes. */
+  plaza() {
+    const P = 22; this.box(-P - 2, -P - 2, P + 2, P + 2, 0, 0.12, 'floor');
+    for (let k = 0; k < 4; k++) {
+      for (const side of [-1, 1]) {
+        const cols: number[] = []; for (let u = 7; u <= P; u += 5) cols.push(u * side);
+        for (const u of cols) {
+          this.rbox(k, u - 0.45, -P - 0.45, u + 0.45, -P + 0.45, 0, 5, 'wall');
+          this.rtrim(k, u - 0.75, -P - 0.75, u + 0.75, -P + 0.75, 0, 0.5); this.rtrim(k, u - 0.75, -P - 0.75, u + 0.75, -P + 0.75, 4.7, 5.1);
+        }
+        const lo = Math.min(cols[0], cols[cols.length - 1]), hi = Math.max(cols[0], cols[cols.length - 1]);
+        this.rbox(k, lo - 0.6, -P - 0.6, hi + 0.6, -P + 0.6, 5.1, 5.8, 'wall'); this.rtrim(k, lo - 0.8, -P - 0.8, hi + 0.8, -P + 0.8, 5.8, 6.05);
       }
-      this.reserve(s[0], s[1], w, d);
+      const [lx, lz] = this.rot(k, 9, -P + 2); this.lamp(lx, 4.2, lz, 0.9); const [mx, mz] = this.rot(k, -9, -P + 2); this.lamp(mx, 4.2, mz, 0.9);
     }
-    for (let k = 0; k < f.lava; k++) { const w = this.r(8, 20), d = this.r(6, 14); const s = this.findSpot(w + 4, d + 4, 4); if (s) { this.lavaPool(s[0], s[1], w, d); this.reserve(s[0], s[1], w + 3, d + 3); } }
-    this.scatter();
+  }
+  /** Square curtain wall: gates on each axis, bastions on the corners, battlements and a rampart walk on top. */
+  curtainWall(R: number) {
+    const T = 2.4, WH = 6, G = 8, GH = 4.6, stone = 'wall';
+    for (let k = 0; k < 4; k++) {
+      // Wall run with gate arch (solid above the gate, so the rampart walk is continuous)
+      const segs: [number, number][] = [[-R + 4.5, -G / 2], [G / 2, R - 4.5]];
+      for (const [u0, u1] of segs) {
+        this.rbox(k, u0, -R - T / 2, u1, -R + T / 2, 0, WH, stone);
+        this.rtrim(k, u0, -R - T / 2 - 0.12, u1, -R + T / 2 + 0.12, 0, 0.6); this.rtrim(k, u0, -R - T / 2 - 0.2, u1, -R - T / 2, WH - 0.35, WH);
+        for (let u = u0 + 6; u < u1 - 2; u += 7) this.rtrim(k, u - 0.5, -R - T / 2 - 0.5, u + 0.5, -R - T / 2, 0, WH - 0.35, 'wall'); // buttresses
+      }
+      this.rbox(k, -G / 2, -R - T / 2, G / 2, -R + T / 2, GH, WH, stone);
+      this.rtrim(k, -G / 2 - 0.4, -R - T / 2 - 0.15, G / 2 + 0.4, -R + T / 2 + 0.15, GH, GH + 0.45); // arch lintel
+      // Merlons along the outer edge of the rampart
+      for (let u = -R + 5; u < R - 5; u += 2.2) this.rbox(k, u - 0.55, -R - T / 2, u + 0.55, -R - T / 2 + 0.6, WH, WH + 1.1, stone);
+      // Gate towers flank each gate on the outside
+      for (const s of [-1, 1]) {
+        const u = s * (G / 2 + 2.4); this.rbox(k, u - 2.2, -R - T / 2 - 3.6, u + 2.2, -R - T / 2, 0, 8.5, stone);
+        this.rtrim(k, u - 2.45, -R - T / 2 - 3.85, u + 2.45, -R - T / 2 + 0.05, 8.2, 8.6);
+        for (const [du, dv] of [[-1.7, -3.1], [1.7, -3.1], [-1.7, -0.5], [1.7, -0.5], [0, -3.1]]) this.rbox(k, u + du - 0.45, -R - T / 2 + dv - 0.45, u + du + 0.45, -R - T / 2 + dv + 0.45, 8.5, 9.4, stone);
+        const [lx, lz] = this.rot(k, s * 3.2, -R - T / 2 - 1.2); this.lamp(lx, 3.8, lz, 1.1);
+      }
+      // Stairs up to the rampart, hugging the inside face, one either side of the gate
+      for (const s of [-1, 1]) { const [x, z] = this.rot(k, s * 11, -R + T / 2 + 1.3); const [dx, dz] = this.rot(k, s, 0); this.stairs(x, z, dx, dz, 0, WH, 2.4, 'floor'); }
+      // Bastion on this side's corner: a raised platform level with the walk
+      const [bx, bz] = this.rot(k, -R, -R); this.add(bx, bz, 10, 10, WH, stone);
+      this.trim(bx - 5.15, bz - 5.15, bx + 5.15, bz + 5.15, 0, 0.6); this.trim(bx - 5.2, bz - 5.2, bx + 5.2, bz + 5.2, WH - 0.35, WH);
+      for (let u = -4.4; u <= 4.4; u += 2.2) for (const [a, b] of [[u, -4.7], [u, 4.7], [-4.7, u], [4.7, u]]) { const px = bx + a, pz = bz + b; if (Math.hypot(px, pz) > Math.hypot(bx, bz) + 2) this.box(px - 0.45, pz - 0.45, px + 0.45, pz + 0.45, WH, WH + 1.1, stone); }
+      this.spots.push({ pos: new THREE.Vector3(bx, WH, bz), reach: false, special: k === 0 ? 'mega' : undefined });
+      this.tall.push({ x: bx, z: bz, top: WH, w: 10, d: 10 }); this.lamp(bx, WH + 2.4, bz, 0.8);
+      const [rx, rz] = this.rot(k, R * 0.5, -R); this.spots.push({ pos: new THREE.Vector3(rx, WH, rz), reach: false });
+    }
+  }
+  /** One quarter of the outer ring: a framed compound with a walled forecourt facing the centre. */
+  quarter(k: number, R: number, D: number) {
+    const f = this.map.f; const w = 20, d = 15; const odd = k % 2 === 1;
+    const [cx, cz] = this.rot(k, D, -D); const floors = Math.max(2, Math.min(3, f.floors));
+    this.building(cx, cz, odd ? d : w, odd ? w : d, floors);
+    this.reserve(cx, cz, (odd ? d : w) + 4, (odd ? w : d) + 4);
+    // Forecourt: low walls with a gateway, the obvious place to fight over the doorway
+    const fc = D - d / 2 - 7;
+    for (const [u0, u1] of [[D - w / 2 - 2, D - 2.2], [D + 2.2, D + w / 2 + 2]]) { this.rbox(k, u0, -fc - 0.4, u1, -fc + 0.4, 0, 1.25, 'wall'); this.rtrim(k, u0 - 0.1, -fc - 0.5, u1 + 0.1, -fc + 0.5, 1.25, 1.4); }
+    for (const u of [D - 2.2, D + 2.2]) { this.rbox(k, u - 0.5, -fc - 0.5, u + 0.5, -fc + 0.5, 0, 2.6, 'wall'); this.rtrim(k, u - 0.65, -fc - 0.65, u + 0.65, -fc + 0.65, 2.6, 2.9); const [lx, lz] = this.rot(k, u, -fc); this.lamp(lx, 3.3, lz, 0.6); }
+    const crates = ['wooden_military_crate', 'old_military_crate', 'wooden_crate_01'];
+    for (const u of [D - w / 2 + 1.5, D + w / 2 - 1.5]) { const [x, z] = this.rot(k, u, -fc - 2.2); this.crateCluster(x, z, crates); }
+    this.reserve(...this.rot(k, D, -fc - 1), 30, 30);
+    // Inside the curtain wall: an L of cover between the stairs and the plaza
+    const L = R - 12; this.rbox(k, L - 6, -L - 0.4, L, -L + 0.4, 0, 1.3, 'wall'); this.rbox(k, L - 0.4, -L, L + 0.4, -L + 6, 0, 1.3, 'wall');
+    this.rtrim(k, L - 6.1, -L - 0.5, L + 0.5, -L + 0.5, 1.3, 1.45); this.rtrim(k, L - 0.5, -L - 0.5, L + 0.5, -L + 6.1, 1.3, 1.45);
+    const [ix, iz] = this.rot(k, L - 2.4, -L + 2.4); this.prop(crates[k % 3], ix, iz, 2.2, 0, 0); this.prop(crates[(k + 1) % 3], ix, iz, 2, 0.9, Math.PI / 2);
+  }
+  /** The road out of each gate leads to a themed feature that suits the map. */
+  approach(k: number, R: number, A: number) {
+    const f = this.map.f, odd = k % 2 === 1;
+    // Lamp-lit or tree-lined avenue from the gate
+    for (let v = R + 8; v < A - 18; v += 10) for (const s of [-1, 1]) {
+      const [x, z] = this.rot(k, s * 7.5, -v);
+      if (f.trees > 0 && this.trees.length < f.trees) { this.trees.push({ x, z, s: this.r(0.9, 1.3), r: this.rng() * 6 }); this.add(x, z, 0.7, 0.7, 7, 'invisible'); }
+      else if (Math.round(v / 10) % 2 === 0) { this.prop(f.props.includes('flood_lights') ? 'flood_lights' : 'street_lamp_01', x, z, 1.2, 0, Math.atan2(-x, -z)); this.lamp(x, 4.2, z, 0.8); }
+      this.reserve(x, z, 1.5, 1.5);
+    }
+    const [cx, cz] = this.rot(k, 0, -A);
+    if (k < f.caves) { const gw = 9, gd = 5; this.mesa(cx, cz, odd ? gd : gw, odd ? gw : gd); return; }
+    if (f.containers >= 20) { // container yard: aligned rows with alleys between
+      for (let i = -2; i <= 2; i++) for (let j = 0; j < 3; j++) { if (i === 0 && j === 1) continue; const [x, z] = this.rot(k, i * 7.2, -A + (j - 1) * 9); this.containerStack(x, z, !odd); }
+      this.reserve(cx, cz, 40, 40); return;
+    }
+    if (f.lava > 0) { // two lava fields with a causeway between them
+      for (const s of [-1, 1]) { const [x, z] = this.rot(k, s * 12, -A); this.lavaPool(x, z, odd ? 18 : 10, odd ? 10 : 18); }
+      this.reserve(cx, cz, 46, 46); return;
+    }
+    if (f.catwalks > 0 && k % 2 === 0) { this.catwalk(cx, cz, 26, false); this.reserve(cx, cz, 6, 50); return; }
+    // Watchtowers flanking the road
+    for (const s of [-1, 1]) { const [x, z] = this.rot(k, s * 16, -A); if (this.fits(x, z, 18, 8, 1)) this.tower(x, z); }
+  }
+  solidAt(x0: number, z0: number, x1: number, z1: number) { return this.boxes.some(b => b.maxY > 0.2 && b.maxX > x0 && b.minX < x1 && b.maxZ > z0 && b.minZ < z1); }
+  /** Purposeful dressing: boulders along the cliff foot, groves in the outer corners, pads and teleporters. */
+  dress(R: number) {
+    const f = this.map.f, H = this.H;
+    for (let k = 0; k < f.rocks; k++) {
+      const side = k % 4, t = this.r(-H + 20, H - 20), inset = this.r(10, 22); const [x, z] = side === 0 ? [t, -H + inset] : side === 1 ? [t, H - inset] : side === 2 ? [-H + inset, t] : [H - inset, t];
+      const big = this.rng() < 0.35; if (!this.fits(x, z, big ? 7 : 4, big ? 6 : 3, 2)) continue;
+      if (big) this.prop('rock_face_01', x, z, this.r(1, 1.5)); else this.prop('namaqualand_boulder_02', x, z, this.r(1.2, 2.6));
+      this.reserve(x, z, big ? 6 : 4, big ? 5 : 3);
+    }
+    for (let k = 0; k < 800 && this.trees.length < f.trees; k++) {
+      const [sx, sz] = this.rot(k % 4, 1, -1); const x = sx * this.r(H * 0.55, H - 14), z = sz * this.r(H * 0.55, H - 14);
+      if (!this.fits(x, z, 2, 2, 1.5)) continue; this.trees.push({ x, z, s: this.r(0.8, 1.5), r: this.rng() * 6 }); this.add(x, z, 0.7, 0.7, 7, 'invisible'); this.reserve(x, z, 1.5, 1.5);
+    }
+    if (f.trees || this.map.id === 'quarry' || this.map.id === 'citadel') for (let k = 0; k < (f.trees ? 120 : 30); k++) { const s = this.findSpot(1.5, 1.5, 0.5, 10); if (s) this.shrubs.push({ x: s[0], y: 0, z: s[1], r: this.rng() * 6, s: this.r(0.5, 1.2) }); }
+    // Barrels and fuel at the foot of each bastion, where the corner fights happen
+    const small = f.props.filter(p => !['covered_car', 'flood_lights', 'street_lamp_01', 'concrete_road_barrier', 'steel_frame_shelves_01'].includes(p));
+    for (let k = 0; k < 4; k++) { const [x, z] = this.rot(k, -R + 8, -R + 3.2); if (small.length) this.prop(small[k % small.length], x, z, 1.5); }
+    // Jump pads lift you onto bastions, rooftops and mesas
+    for (let k = 0, made = 0; k < this.tall.length && made < f.jumpPads; k++) {
+      const t = this.tall[k]; const toward = Math.abs(t.x) > Math.abs(t.z) ? [-Math.sign(t.x), 0] : [0, -Math.sign(t.z) || 1];
+      const off = (toward[0] ? t.w : t.d) / 2 + 3; const px = t.x + toward[0] * off, pz = t.z + toward[1] * off;
+      if (Math.abs(px) > H - 8 || Math.abs(pz) > H - 8 || this.solidAt(px - 1.6, pz - 1.6, px + 1.6, pz + 1.6)) continue;
+      const vy = Math.sqrt(2 * 24 * (t.top + 2.5)); const air = (2 * vy) / 24;
+      this.pads.push({ pos: new THREE.Vector3(px, 0, pz), vel: new THREE.Vector3(-toward[0] * (off + 1) / air * 1.6, vy, -toward[1] * (off + 1) / air * 1.6) }); made++;
+    }
+    // Teleporters link opposite quarters, so no corner is ever a dead end
+    for (let k = 0; k < Math.min(2, f.teleporters); k++) {
+      const [ax, az] = this.rot(k, R + 16, -R - 16), [bx, bz] = this.rot(k + 2, R + 16, -R - 16);
+      this.ports.push({ a: new THREE.Vector3(ax, 0, az), b: new THREE.Vector3(bx, 0, bz), color: [0x22d3ee, 0xf472b6, 0xa3e635][k % 3] });
+    }
   }
   scatter() {
     const f = this.map.f, H = this.H;
@@ -353,12 +508,12 @@ export class Level {
       if (!alongX) {
         const sx = x0 + w * this.r(0.38, 0.62); const nd = Math.max(1, Math.floor(d / 22));
         const ops = Array.from({ length: nd + (this.rng() < 0.5 ? 1 : 0) }, (_, k) => ({ c: z0 + (d / (nd + 1)) * (k + 0.5 + this.r(0, 0.5)), w: this.r(3, 5), lo: 0, hi: doorH }));
-        this.wall(1, sx, z0, z1, 0, Hc, cavey ? this.r(2, 3.5) : 0.8, ops, wallMat);
+        this.wall(1, sx, z0, z1, 0, Hc, cavey ? this.r(2, 3.5) : 0.8, ops, wallMat, !cavey);
         split(x0, z0, sx, z1, depth + 1); split(sx, z0, x1, z1, depth + 1);
       } else {
         const sz = z0 + d * this.r(0.38, 0.62); const nd = Math.max(1, Math.floor(w / 22));
         const ops = Array.from({ length: nd + (this.rng() < 0.5 ? 1 : 0) }, (_, k) => ({ c: x0 + (w / (nd + 1)) * (k + 0.5 + this.r(0, 0.5)), w: this.r(3, 5), lo: 0, hi: doorH }));
-        this.wall(0, sz, x0, x1, 0, Hc, cavey ? this.r(2, 3.5) : 0.8, ops, wallMat);
+        this.wall(0, sz, x0, x1, 0, Hc, cavey ? this.r(2, 3.5) : 0.8, ops, wallMat, !cavey);
         split(x0, z0, x1, sz, depth + 1); split(x0, sz, x1, z1, depth + 1);
       }
     };
@@ -375,8 +530,9 @@ export class Level {
         else { this.add(cx, cz, 5, 5, 1, 'floor'); this.spots.push({ pos: new THREE.Vector3(cx, 1, cz), reach: true, special: 'quad' }); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; this.add(cx + Math.cos(a) * 7, cz + Math.sin(a) * 7, 1.4, 1.4, Hc, 'wall'); } }
         continue;
       }
-      // Pillars
-      if (w > 18 && d > 18) for (const [a, b] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) if (this.rng() < 0.7) this.add(cx + a * w / 4, cz + b * d / 4, cavey ? 2 : 1.2, cavey ? 2 : 1.2, Hc, cavey ? 'cliff' : 'wall');
+      // Pillars carry ceiling beams; the room reads as a built structure, not a box
+      if (w > 18 && d > 18) for (const [a, b] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) { const px = cx + a * w / 4, pz = cz + b * d / 4; this.add(px, pz, cavey ? 2 : 1.2, cavey ? 2 : 1.2, Hc, cavey ? 'cliff' : 'wall'); if (!cavey) { this.trim(px - 0.9, pz - 0.9, px + 0.9, pz + 0.9, 0, 0.5); this.trim(px - 0.9, pz - 0.9, px + 0.9, pz + 0.9, Hc - 0.9, Hc - 0.5); } }
+      if (!cavey) { for (let u = rm.x0 + 4; u < rm.x1 - 2; u += 5) this.trim(u - 0.3, rm.z0, u + 0.3, rm.z1, Hc - 0.6, Hc, 'metal'); }
       // Mezzanines / catwalks
       if (m.f.catwalks && this.rng() < 0.55 && w > 22 && d > 22) {
         const h = m.id === 'foundry' ? 6 : 4.2; if (Hc - h > 3) { const ax = w > d; this.catwalk(cx, cz, (ax ? w : d) * 0.5, ax, h); }
@@ -534,12 +690,12 @@ export class Level {
       assets.material(t.wall), assets.material(t.floor), assets.material(t.roof), assets.material(t.rock, { normal: 1.6 }), assets.material(t.metal, { metal: 0.6, rough: 0.9 }),
       assets.material(t.wood), assets.material(t.ground, { normal: 1.3 }),
     ]);
-    const mats: Record<string, THREE.Material> = { wall, floor, roof, rock, cliff: rock, metal, wood };
-    const tiles: Record<string, number> = { wall: 3, floor: 3, roof: 3, rock: 5, cliff: 7, metal: 2.5, wood: 2, container: 3 };
+    const mats: Record<string, THREE.Material> = { wall, floor, roof, rock, cliff: rock, metal, wood, trim: floor };
+    const tiles: Record<string, number> = { trim: 1.5, wall: 3, floor: 3, roof: 3, rock: 5, cliff: 7, metal: 2.5, wood: 2, container: 3 };
     const contMat = await assets.material('corrugated_iron_02', { metal: 0.5, rough: 0.85 });
     const buckets = new Map<string, THREE.BufferGeometry[]>();
     const CH = 48;
-    for (const b of this.boxes) {
+    for (const b of [...this.boxes, ...this.deco]) {
       if (b.mat === 'invisible') continue;
       const kind = b.mat.startsWith('container') ? b.mat : b.mat;
       const g = this.boxGeo(b, b.mat.startsWith('container') ? tiles.container : tiles[b.mat] ?? 3, (b.mat === 'rock' || b.mat === 'cliff') && hq);

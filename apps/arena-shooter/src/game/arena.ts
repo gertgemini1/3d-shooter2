@@ -118,8 +118,10 @@ export class Arena {
     }
     if (this.map.indoor) this.scene.background = new THREE.Color(this.map.light.fog);
     try {
-      const me = await makeCharacter(this.assets, HEROES[this.cfg.hero % HEROES.length]); me.mixer.update(0); this.meChar = me; me.root.visible = false; this.scene.add(me.root); loadFinisherClips().then(c => { this.finClips = c; }).catch(e => console.warn('finisher clips failed', e));
+      const me = await makeCharacter(this.assets, HEROES[this.cfg.hero % HEROES.length]); me.mixer.update(0); this.meChar = me; loadFinisherClips().then(c => { this.finClips = c; }).catch(e => console.warn('finisher clips failed', e));
       this.faceUrl = (this.thumbs ??= new Thumbs()).face(me.root, me.root.getObjectByName('mixamorigHead') ?? me.root.getObjectByName('mixamorig:Head'));
+      // The portrait borrows the model, so place it in the world only afterwards.
+      me.root.visible = false; this.scene.add(me.root);
     } catch (e) { console.warn('portrait failed', e); }
     step(0.65, 'Deploying combatants');
     const net = this.cfg.net; const meId = net?.link.role === 'guest' ? 'g' : 'h';

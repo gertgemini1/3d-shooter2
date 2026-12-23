@@ -41,7 +41,7 @@ export class Finisher {
     this.start.copy(p.pos); this.dir.copy(v.pos).sub(p.pos).setY(0).normalize(); this.side.set(this.dir.z, 0, -this.dir.x);
     this.end.copy(v.pos).addScaledVector(this.dir, -1.05); this.end.y = v.pos.y;
     v.yaw = Math.atan2(this.dir.x, this.dir.z); // face the attacker
-    me.mixer.stopAllAction(); me.root.visible = true;
+    me.mixer.stopAllAction(); if (me.root.parent !== arena.scene) arena.scene.add(me.root); me.root.visible = true; me.root.traverse(o => { if (o.isMesh) o.frustumCulled = false; });
     const speed = { leap_attack: clips.leap_attack.duration / T_LEAP, spin_attack: clips.spin_attack.duration / (T_KICK_START - T_LEAP), kick: clips.kick.duration / (T_RETURN - T_KICK_START) };
     for (const [n, c] of Object.entries(clips)) { const a = me.mixer.clipAction(c); a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.timeScale = speed[n]; this.actions[n] = a; }
     this.actions.leap_attack.reset().play();

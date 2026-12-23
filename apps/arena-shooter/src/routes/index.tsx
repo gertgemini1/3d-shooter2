@@ -3,7 +3,7 @@ import { Game } from '../components/Game';
 
 export const Route = createFileRoute('/')({
   ssr: false,
-  head: () => ({ meta: [{ title: 'Iron Reckoning: Arena Deathmatch' }, { name: 'description', content: 'A fast, brutal arena shooter: 60 weapons, 10 huge maps and up to 11 bots.' }] }),
+  head: () => ({ meta: [{ title: 'Iron Reckoning: Arena Deathmatch' }, { name: 'description', content: 'A fast, brutal arena shooter. Game and music created by Carl Gardiner.' }] }),
   component: Home,
 });
 

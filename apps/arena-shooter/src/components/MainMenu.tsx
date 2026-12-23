@@ -5,7 +5,6 @@ import { Button } from '@project/components/ui/button';
 import { Input } from '@project/components/ui/input';
 import type { Profile } from '../game/economy';
 import { WEAPON_COUNT } from '../game/weapons';
-import { MAPS } from '../game/maps';
 
 interface Props {
   auth: { user: { firstName?: string | null; email: string } | null; signIn: () => void; signOut: () => void };
@@ -15,9 +14,10 @@ interface Props {
 export function MainMenu({ auth, profile, loading, onRename, go }: Props) {
   return (
     <div className="relative min-h-screen">
-      <img src="https://images.fillout.com/963271/kwoeqjwlm7/generated-images/fQsrVS1dU8bEJEUraXGVJ6/img_iXyRi-dSkNIxTEvH.jpg" alt="" className="absolute inset-0 h-full w-full object-cover" />
-      <div className="absolute inset-0 bg-gradient-to-r from-black/95 via-black/70 to-black/10" />
-      <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-black/40" />
+      <img src="https://images.fillout.com/963798/7g7bfjsdf3/generated-images/9ezLfYsei9mrCVF9KVzTec/img_6m6WyGHkGNSCdZKX.jpg" alt="" className="absolute inset-0 h-full w-full object-cover object-[70%_center]" />
+      <svg className="absolute h-0 w-0" aria-hidden><filter id="distress"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n" /><feDisplacementMap in="SourceGraphic" in2="n" scale="2.5" /></filter></svg>
+      <div className="absolute inset-0 bg-gradient-to-r from-black/75 via-black/30 to-transparent" />
+      <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-transparent to-black/30" />
       <div className="grain absolute inset-0" />
       <div className="relative z-10 flex min-h-screen flex-col justify-between gap-10 px-6 py-8 sm:px-12 lg:px-20">
         <header className="flex flex-wrap items-center justify-between gap-4">
@@ -25,10 +25,10 @@ export function MainMenu({ auth, profile, loading, onRename, go }: Props) {
           <AccountChip auth={auth} />
         </header>
         <motion.main initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.7, ease: 'easeOut' }} className="max-w-xl">
-          <p className="font-display text-sm uppercase tracking-[0.5em] text-primary">Arena</p>
-          <h1 className="font-display text-6xl font-bold uppercase leading-[0.9] text-white sm:text-8xl">Iron<br />Reckoning</h1>
-          <p className="mt-5 max-w-md text-lg text-white/70">{WEAPON_COUNT} weapons. {MAPS.length} vast battlefields. Eleven bots that fight dirty. Last one standing collects.</p>
-          <nav className="mt-10 flex max-w-sm flex-col gap-3">
+          <p className="font-cond text-base font-bold uppercase tracking-[0.5em] text-primary">Arena</p>
+          <h1 className="distress title-ink font-display text-7xl uppercase leading-[0.85] sm:text-9xl">Iron<br />Reckoning</h1>
+          <nav className="relative mt-10 flex max-w-sm flex-col gap-4 px-3 py-2">
+            <span className="post left-6" /><span className="post right-6" />
             <MenuButton primary icon={<Swords className="h-5 w-5" />} label="Deploy" hint="Pick a map and set up the bots" onClick={() => go('setup')} disabled={!profile} />
             <MenuButton icon={<Users className="h-5 w-5" />} label="Play with friends" hint="Invite by email, see who's online" onClick={() => go('friends')} disabled={!profile} />
             <MenuButton icon={<Warehouse className="h-5 w-5" />} label="Armory" hint={profile ? `${profile.owned.length} of ${WEAPON_COUNT} weapons unlocked` : 'Loading…'} onClick={() => go('armory')} disabled={!profile} />
@@ -37,7 +37,7 @@ export function MainMenu({ auth, profile, loading, onRename, go }: Props) {
         </motion.main>
         <footer className="flex flex-wrap items-end justify-between gap-6">
           {profile ? <ProfileCard profile={profile} onRename={onRename} guest={!auth.user} /> : <div className="text-white/50">{loading ? 'Loading your service record…' : ''}</div>}
-          <p className="max-w-xs text-right text-xs text-white/40">Music: Kevin MacLeod (incompetech.com), CC BY 4.0. Models &amp; textures: Poly Haven (CC0). Characters: three.js / Mixamo.</p>
+          <p className="font-cond text-sm uppercase tracking-[0.2em] text-white/60">Game and Music created by Carl Gardiner Dec 2026</p>
         </footer>
       </div>
     </div>
@@ -46,10 +46,10 @@ export function MainMenu({ auth, profile, loading, onRename, go }: Props) {
 
 function MenuButton({ icon, label, hint, onClick, primary, disabled }: { icon: React.ReactNode; label: string; hint: string; onClick: () => void; primary?: boolean; disabled?: boolean }) {
   return (
-    <button disabled={disabled} onClick={onClick} className={`group flex items-center gap-4 rounded-md border px-5 py-4 text-left transition-all disabled:opacity-50 ${primary ? 'border-primary bg-primary text-primary-foreground hover:brightness-110' : 'border-white/15 bg-black/40 text-white backdrop-blur hover:border-primary/70 hover:bg-black/60'}`}>
-      {icon}
-      <span className="flex-1"><span className="block font-display text-2xl uppercase">{label}</span><span className={`block text-sm ${primary ? 'text-primary-foreground/75' : 'text-white/55'}`}>{hint}</span></span>
-      <span className="font-display text-xl transition-transform group-hover:translate-x-1">→</span>
+    <button disabled={disabled} onClick={onClick} className={`plate group flex items-center gap-4 px-7 py-3.5 text-left disabled:opacity-50 ${primary ? 'plate-hot' : ''}`}>
+      <span className={primary ? 'text-black/70' : 'text-white/70'}>{icon}</span>
+      <span className="min-w-0 flex-1"><span className="distress block font-display text-3xl leading-none tracking-wide">{label}</span><span className={`mt-1 block font-cond text-sm font-semibold ${primary ? 'text-black/65' : 'text-white/60'}`}>{hint}</span></span>
+      <span className="font-display text-2xl transition-transform group-hover:translate-x-1">→</span>
     </button>
   );
 }
@@ -68,7 +68,7 @@ function ProfileCard({ profile, onRename, guest }: { profile: Profile; onRename:
   const [edit, setEdit] = useState(false); const [name, setName] = useState(profile.callsign);
   const kd = profile.deaths ? (profile.frags / profile.deaths).toFixed(2) : profile.frags.toFixed(2);
   return (
-    <div className="panel min-w-0 max-w-full p-4 text-white">
+    <div className="plate min-w-0 max-w-full px-7 py-4">
       <div className="flex items-center gap-2">
         {edit ? (
           <form className="flex gap-2" onSubmit={e => { e.preventDefault(); if (name.trim().length >= 2) { onRename(name.trim()); setEdit(false); } }}>

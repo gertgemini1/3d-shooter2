@@ -13,7 +13,7 @@ export const MAPS: MapDef[] = [
     id: 'quarry', name: 'Quarry Fortress', sub: 'A stone keep above terraced quarry pits and a mine beneath.', indoor: false, size: 300, seed: 7, hdr: 'kloofendal_48d_partly_cloudy_puresky',
     tex: { ground: 'rocky_terrain_02', wall: 'castle_brick_07', floor: 'stone_floor', roof: 'clay_roof_tiles', rock: 'rock_wall_10', metal: 'rusty_metal_04', wood: 'old_wood_floor' },
     light: { sun: 0xfff1dc, sunI: 2.6, sunDir: [60, 90, 40], sky: 0xbfd6ff, groundCol: 0x5a4a38, hemi: 0.45, env: 0.6, bg: 0.55, exposure: 0.9, fog: 0xb8c6d0, fogD: 0.0042, lamp: 0xffb35c },
-    f: { buildings: 7, floors: 3, caves: 3, containers: 4, rocks: 40, trees: 30, walls: 30, crates: 26, towers: 4, catwalks: 3, lava: 0, jumpPads: 4, teleporters: 2, center: 'keep', props: ['wooden_crate_01', 'old_military_crate', 'barrel_03', 'wine_barrel_01', 'old_tyre', 'portable_generator'] },
+    f: { buildings: 7, floors: 3, caves: 3, containers: 4, rocks: 40, trees: 30, walls: 30, crates: 26, towers: 4, catwalks: 3, lava: 0, jumpPads: 4, teleporters: 2, center: 'keep', props: ['wooden_crate_01', 'old_military_crate', 'barrel_03', 'wine_barrel_01', 'portable_generator'] },
     weather: 'dust', palette: '#c9a46a',
   },
   {
@@ -27,7 +27,7 @@ export const MAPS: MapDef[] = [
     id: 'ember', name: 'Ember Wastes', sub: 'Lava rivers through scorched ruins under a burning sky.', indoor: false, size: 290, seed: 31, hdr: 'the_sky_is_on_fire',
     tex: { ground: 'burned_ground_01', wall: 'volcanic_rock_tiles', floor: 'dark_rock', roof: 'rusty_metal_04', rock: 'dark_rock', metal: 'rusty_metal_04', wood: 'old_wood_floor' },
     light: { sun: 0xffa060, sunI: 2.2, sunDir: [-50, 45, 30], sky: 0xff9a6a, groundCol: 0x3a1a10, hemi: 0.4, env: 0.45, bg: 0.45, exposure: 0.9, fog: 0x5a2a1c, fogD: 0.0075, lamp: 0xff7a2a },
-    f: { buildings: 5, floors: 2, caves: 4, containers: 4, rocks: 46, trees: 0, walls: 34, crates: 16, towers: 3, catwalks: 3, lava: 9, jumpPads: 5, teleporters: 3, center: 'shrine', props: ['barrel_03', 'propane_tank', 'old_tyre', 'metal_trash_can'] },
+    f: { buildings: 5, floors: 2, caves: 4, containers: 4, rocks: 46, trees: 0, walls: 34, crates: 16, towers: 3, catwalks: 3, lava: 9, jumpPads: 5, teleporters: 3, center: 'shrine', props: ['barrel_03', 'propane_tank', 'metal_trash_can'] },
     weather: 'embers', palette: '#ff7a2a',
   },
   {
@@ -41,14 +41,14 @@ export const MAPS: MapDef[] = [
     id: 'citadel', name: 'Sandstorm Citadel', sub: 'Desert town of sandstone towers, rooftops and mesa tunnels.', indoor: false, size: 310, seed: 57, hdr: 'rosendal_park_sunset_puresky',
     tex: { ground: 'aerial_sand', wall: 'sandstone_blocks_08', floor: 'red_sandstone_tiles', roof: 'red_sandstone_tiles', rock: 'red_sand', metal: 'rusty_metal_04', wood: 'wood_planks' },
     light: { sun: 0xffd8a0, sunI: 2.6, sunDir: [30, 80, 60], sky: 0xffe2b8, groundCol: 0x8a6a40, hemi: 0.5, env: 0.55, bg: 0.5, exposure: 0.85, fog: 0xd8b88a, fogD: 0.0055, lamp: 0xffc070 },
-    f: { buildings: 12, floors: 3, caves: 3, containers: 6, rocks: 30, trees: 8, walls: 30, crates: 24, towers: 4, catwalks: 3, lava: 0, jumpPads: 5, teleporters: 2, center: 'tower', props: ['wooden_crate_01', 'metal_jerrycan', 'covered_car', 'old_tyre', 'cardboard_box_01'] },
+    f: { buildings: 12, floors: 3, caves: 3, containers: 6, rocks: 30, trees: 8, walls: 30, crates: 24, towers: 4, catwalks: 3, lava: 0, jumpPads: 5, teleporters: 2, center: 'tower', props: ['wooden_crate_01', 'metal_jerrycan', 'covered_car', 'cardboard_box_01'] },
     weather: 'dust', palette: '#e0b070',
   },
   {
     id: 'docks', name: 'Stormfront Docks', sub: 'Harbour warehouses, gantry cranes and container canyons.', indoor: false, size: 320, seed: 71, hdr: 'wasteland_clouds_puresky',
     tex: { ground: 'asphalt_02', wall: 'precast_concrete_wall', floor: 'hangar_concrete_floor', roof: 'rusty_corrugated_iron', rock: 'rock_ground', metal: 'rusty_corrugated_iron', wood: 'wood_planks' },
     light: { sun: 0xdfe6f0, sunI: 1.8, sunDir: [20, 70, -60], sky: 0xb8c4d0, groundCol: 0x40403c, hemi: 0.55, env: 0.55, bg: 0.45, exposure: 0.95, fog: 0x8a9098, fogD: 0.0065, lamp: 0xffd090 },
-    f: { buildings: 7, floors: 3, caves: 0, containers: 80, rocks: 6, trees: 0, walls: 20, crates: 30, towers: 3, catwalks: 6, lava: 0, jumpPads: 4, teleporters: 2, center: 'crane', props: ['concrete_road_barrier', 'metal_jerrycan', 'propane_tank', 'old_tyre', 'flood_lights', 'covered_car', 'metal_trash_can'] },
+    f: { buildings: 7, floors: 3, caves: 0, containers: 80, rocks: 6, trees: 0, walls: 20, crates: 30, towers: 3, catwalks: 6, lava: 0, jumpPads: 4, teleporters: 2, center: 'crane', props: ['concrete_road_barrier', 'metal_jerrycan', 'propane_tank', 'flood_lights', 'covered_car', 'metal_trash_can'] },
     weather: 'rain', palette: '#8aa0b8',
   },
   {
@@ -62,7 +62,7 @@ export const MAPS: MapDef[] = [
     id: 'foundry', name: 'Iron Foundry', sub: 'Indoor. Cavernous steel halls, molten pits and catwalks.', indoor: true, size: 200, seed: 101, hdr: 'wasteland_clouds_puresky',
     tex: { ground: 'garage_floor', wall: 'factory_brick', floor: 'metal_plate', roof: 'rusty_metal_grid', rock: 'dark_rock', metal: 'rusty_metal_grid', wood: 'wood_planks' },
     light: { sun: 0xffffff, sunI: 0, sunDir: [0, 1, 0], sky: 0x8a7a6a, groundCol: 0x201810, hemi: 0.5, env: 0.3, bg: 0, exposure: 1.1, fog: 0x1a1410, fogD: 0.012, lamp: 0xffa060 },
-    f: { buildings: 0, floors: 2, caves: 0, containers: 10, rocks: 0, trees: 0, walls: 10, crates: 30, towers: 0, catwalks: 8, lava: 6, jumpPads: 4, teleporters: 2, center: 'reactor', props: ['steel_frame_shelves_01', 'portable_generator', 'propane_tank', 'metal_jerrycan', 'old_tyre', 'metal_toolbox'], rooms: 4 },
+    f: { buildings: 0, floors: 2, caves: 0, containers: 10, rocks: 0, trees: 0, walls: 10, crates: 30, towers: 0, catwalks: 8, lava: 6, jumpPads: 4, teleporters: 2, center: 'reactor', props: ['steel_frame_shelves_01', 'portable_generator', 'propane_tank', 'metal_jerrycan', 'metal_toolbox'], rooms: 4 },
     weather: 'embers', palette: '#ff9a40',
   },
   {

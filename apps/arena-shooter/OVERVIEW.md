@@ -9,6 +9,6 @@ A browser-based, first-person arena shooter. It is the full rebuild of the earli
 - 10 large battlefields (7 outdoor, 3 indoor). They include multi-storey buildings, cave networks, jump pads, teleporters and hazards, all built from photoscanned public-domain assets.
 - A lobby where the player picks the map, the rules and up to 11 bots, setting each bot's name, character and skill.
 - Account sign-in that saves credits, unlocks and stats. Guests can play with progress saved on their device.
-- A hard rock and metal soundtrack (Kevin MacLeod, CC BY 4.0).
+- An original hard rock and metal soundtrack by Carl Gardiner.
 - Play with friends: invite someone by email, keep them as a friend, see who's online, and challenge them to a live 2-player match (with bots). The two players' browsers connect directly to each other.
 - A cheat menu (` key) for single-player fun and testing.

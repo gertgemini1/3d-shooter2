@@ -13,13 +13,19 @@ const SFX = {
 } as const;
 export type SfxName = keyof typeof SFX;
 
-/** Hard rock & metal by Kevin MacLeod (incompetech.com), CC BY 4.0. */
+/** Music by Carl Gardiner. */
 export const TRACKS = [
-  { file: 'metalmania', title: 'Metalmania' }, { file: 'volatile_reaction', title: 'Volatile Reaction' }, { file: 'malicious', title: 'Malicious' },
-  { file: 'movement_proposition', title: 'Movement Proposition' }, { file: 'exhilarate', title: 'Exhilarate' }, { file: 'rocket_power', title: 'Rocket Power' },
-  { file: 'hitman', title: 'Hitman' }, { file: 'big_rock', title: 'Big Rock' },
+  { file: 'track1', title: 'Hellbound March' },
+  { file: 'track2', title: "Iron Tyrant's Roar" },
+  { file: 'track3', title: 'Iron Hellbound' },
+  { file: 'track4', title: 'Concrete Quake' },
+  { file: 'track5', title: 'Infernal Ascent' },
+  { file: 'track6', title: 'Pocket Full of Matches' },
+  { file: 'track7', title: 'Hellbound Crown' },
+  { file: 'track8', title: 'Hellstrike Gate' },
+  { file: 'track9', title: 'Ashes of the Gate' },
 ];
-const MENU_TRACK = 'big_rock';
+const MENU_TRACK = 'track1';
 
 function loadVolumes(): Record<Category, number> {
   try { return { ...DEFAULT_VOL, ...JSON.parse(localStorage.getItem('as-volumes') ?? '{}') }; } catch { return { ...DEFAULT_VOL }; }
